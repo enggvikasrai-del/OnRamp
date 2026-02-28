@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  logo      String?
+  plan      String   @default("free")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users     User[]
+  teams     Team[]
+  projects  Project[]
+  events    Event[]
+}
+
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String
+  avatar      String?
+  password    String?
+  googleId    String?   @unique
+  googleRefreshToken String?
+  role        String    @default("member")
+  createdAt   DateTime  @default(now())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  assignedTasks   Task[]   @relation("TaskResponsible")
+  reportedTasks   Task[]   @relation("TaskReporter")
+  eventParticipants EventParticipant[]
+  taskFollowers TaskFollower[]
+  taskCollaborators TaskCollaborator[]
+  comments    Comment[]
+  documents   Document[]
+}
+
+model Team {
+  id          String    @id @default(cuid())
+  name        String
+  color       String    @default("#1A6CF8")
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  projects    Project[]
+  createdAt   DateTime  @default(now())
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  name        String
+  color       String    @default("#1A6CF8")
+  icon        String?
+  teamId      String
+  team        Team      @relation(fields: [teamId], references: [id])
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  tasks       Task[]
+  documents   Document[]
+  events      Event[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Task {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  status        TaskStatus @default(NEW)
+  type          String    @default("Operational")
+  priority      String    @default("normal")
+  dueDate       DateTime?
+  estimatedTime Int?      // minutes
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  responsibleId String?
+  responsible   User?     @relation("TaskResponsible", fields: [responsibleId], references: [id])
+  reporterId    String?
+  reporter      User?     @relation("TaskReporter", fields: [reporterId], references: [id])
+  subtasks      Subtask[]
+  attachments   Attachment[]
+  followers     TaskFollower[]
+  collaborators TaskCollaborator[]
+  comments      Comment[]
+  scheduledDate DateTime?
+  isRecurring   Boolean   @default(false)
+  recurringRule String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+enum TaskStatus {
+  NEW
+  SCHEDULED
+  IN_PROGRESS
+  UNDER_REVIEW
+  COMPLETED
+  BLOCKED
+}
+
+model Subtask {
+  id        String  @id @default(cuid())
+  title     String
+  completed Boolean @default(false)
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Attachment {
+  id        String  @id @default(cuid())
+  name      String
+  url       String
+  type      String
+  size      Int
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model TaskFollower {
+  userId String
+  taskId String
+  user   User   @relation(fields: [userId], references: [id])
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  @@id([userId, taskId])
+}
+
+model TaskCollaborator {
+  userId String
+  taskId String
+  user   User   @relation(fields: [userId], references: [id])
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  @@id([userId, taskId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime
+  type        String   @default("Meeting & Interview")
+  meetingLink String?
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  participants EventParticipant[]
+  isRecurring Boolean  @default(false)
+  recurringRule String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model EventParticipant {
+  userId  String
+  eventId String
+  user    User   @relation(fields: [userId], references: [id])
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  @@id([userId, eventId])
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  title       String
+  content     Json     @default("{}")
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
